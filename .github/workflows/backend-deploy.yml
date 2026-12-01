@@ -1,0 +1,170 @@
+name: Deploy backend (Neon Function)
+
+# Push to main  -> production branch par function deploy
+# Pull request  -> alag preview branch + function, URL PR par comment
+# PR close      -> preview branch delete
+#
+# Zaroori settings (repo Settings → Secrets and variables → Actions):
+#   Secret   NEON_API_KEY          (Neon Console → Account settings → API keys)
+#   Variable NEON_PROJECT_ID       (Neon Console → Project settings → Project ID)
+#   Secret   RGT_ADMIN_PASS        (pehla admin password)
+#   Secret   WHATSAPP_TOKEN        (optional)
+#   Variable WHATSAPP_PHONE_ID     (optional)
+#   Variable RGT_OTP_DEMO          (1 = demo OTP, 0 = sirf SMS)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, closed]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  # ------------------------------------------------------------------ PR preview
+  deploy_preview:
+    name: Deploy preview function
+    if: |
+      github.event_name == 'pull_request' &&
+      (github.event.action == 'opened' || github.event.action == 'reopened' || github.event.action == 'synchronize')
+    runs-on: ubuntu-latest
+    env:
+      BRANCH: preview/pr-${{ github.event.number }}
+    steps:
+      - name: Create Neon branch
+        uses: neondatabase/create-branch-action@v6
+        with:
+          project_id: ${{ vars.NEON_PROJECT_ID }}
+          branch_name: ${{ env.BRANCH }}
+          api_key: ${{ secrets.NEON_API_KEY }}
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: neon-backend/package-lock.json
+
+      - name: Install dependencies
+        working-directory: neon-backend
+        run: npm ci
+
+      - name: Type check + build
+        working-directory: neon-backend
+        run: npm run build
+
+      - name: Install Neon CLI
+        run: npm install -g neon@latest
+
+      - name: Deploy function to preview branch
+        working-directory: neon-backend
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          RGT_ADMIN_PASS: ${{ secrets.RGT_ADMIN_PASS }}
+          RGT_OTP_DEMO: ${{ vars.RGT_OTP_DEMO || '1' }}
+          WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
+          WHATSAPP_PHONE_ID: ${{ vars.WHATSAPP_PHONE_ID }}
+        run: |
+          neon deploy \
+            --project-id ${{ vars.NEON_PROJECT_ID }} \
+            --branch "$BRANCH" \
+            --update-existing \
+            --no-env-pull
+
+      - name: Get preview function URL
+        id: urls
+        working-directory: neon-backend
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+        run: |
+          urls=$(neon functions list --project-id ${{ vars.NEON_PROJECT_ID }} --branch "$BRANCH" -o json \
+            | jq -r '.[] | "- `" + .slug + "` → " + .invocation_url')
+          {
+            echo "urls<<EOF"
+            echo "$urls"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Comment preview URL on PR
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const urls = `${{ steps.urls.outputs.urls }}`;
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body: `**Preview backend deployed** (branch \`preview/pr-${context.issue.number}\`)\n\n${urls}\n\nApp me test karne ke liye is URL ko "Server URL" me daalein. PR band hone par ye branch delete ho jayegi.`,
+            });
+
+  # ------------------------------------------------------------------ production
+  deploy_production:
+    name: Deploy production function
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: neon-backend/package-lock.json
+
+      - name: Install dependencies
+        working-directory: neon-backend
+        run: npm ci
+
+      - name: Type check + build
+        working-directory: neon-backend
+        run: npm run build
+
+      - name: Install Neon CLI
+        run: npm install -g neon@latest
+
+      - name: Deploy function to main branch
+        working-directory: neon-backend
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          RGT_ADMIN_PASS: ${{ secrets.RGT_ADMIN_PASS }}
+          RGT_OTP_DEMO: ${{ vars.RGT_OTP_DEMO || '1' }}
+          WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
+          WHATSAPP_PHONE_ID: ${{ vars.WHATSAPP_PHONE_ID }}
+        run: |
+          neon deploy \
+            --project-id ${{ vars.NEON_PROJECT_ID }} \
+            --branch main \
+            --update-existing \
+            --allow-protected \
+            --no-env-pull
+
+      - name: Print deployed function URL
+        working-directory: neon-backend
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+        run: |
+          echo "## Backend deployed ✅" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          neon functions list --project-id ${{ vars.NEON_PROJECT_ID }} --branch main -o json \
+            | jq -r '.[] | "- **" + .slug + "** → " + .invocation_url' >> "$GITHUB_STEP_SUMMARY"
+
+  # ------------------------------------------------------------------ cleanup
+  cleanup:
+    name: Delete preview branch
+    if: github.event_name == 'pull_request' && github.event.action == 'closed'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete Neon preview branch
+        uses: neondatabase/delete-branch-action@v3
+        with:
+          project_id: ${{ vars.NEON_PROJECT_ID }}
+          branch: preview/pr-${{ github.event.number }}
+          api_key: ${{ secrets.NEON_API_KEY }}
