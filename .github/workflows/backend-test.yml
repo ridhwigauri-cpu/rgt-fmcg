@@ -1,0 +1,64 @@
+name: Backend smoke test
+
+# Manual run: Actions → "Backend smoke test" → Run workflow
+# Ek temporary Neon branch banata hai, schema+seed daal kar poora end-to-end test
+# chalata hai (order → delivery → payment → reports), phir branch delete kar deta hai.
+# Production data ko chhoota nahi.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Run API smoke test
+    runs-on: ubuntu-latest
+    env:
+      BRANCH: test/ci-${{ github.run_id }}
+    steps:
+      - name: Create temporary Neon branch
+        id: branch
+        uses: neondatabase/create-branch-action@v6
+        with:
+          project_id: ${{ vars.NEON_PROJECT_ID }}
+          branch_name: ${{ env.BRANCH }}
+          api_key: ${{ secrets.NEON_API_KEY }}
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: neon-backend/package-lock.json
+
+      - name: Install dependencies
+        working-directory: neon-backend
+        run: npm ci
+
+      - name: Build
+        working-directory: neon-backend
+        run: npm run build
+
+      - name: Init schema + demo data on test branch
+        working-directory: neon-backend
+        env:
+          DATABASE_URL: ${{ steps.branch.outputs.db_url }}
+        run: npm run db:init
+
+      - name: Run end-to-end test
+        working-directory: neon-backend
+        env:
+          DATABASE_URL: ${{ steps.branch.outputs.db_url }}
+          RGT_OTP_DEMO: '1'
+        run: npm test
+
+      - name: Delete temporary branch
+        if: always()
+        uses: neondatabase/delete-branch-action@v3
+        with:
+          project_id: ${{ vars.NEON_PROJECT_ID }}
+          branch: ${{ env.BRANCH }}
+          api_key: ${{ secrets.NEON_API_KEY }}
