@@ -1,0 +1,46 @@
+# ---- secrets / local config (kabhi commit na karein) ----
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+key.properties
+.neon
+local.properties
+
+# ---- Flutter / Dart ----
+app/.dart_tool/
+app/.packages
+app/build/
+app/.flutter-plugins
+app/.flutter-plugins-dependencies
+app/**/*.iml
+app/android/.gradle/
+app/android/local.properties
+app/ios/Pods/
+app/ios/.symlinks/
+app/ios/Flutter/Flutter.framework
+app/ios/Flutter/Flutter.podspec
+app/ios/Runner/GeneratedPluginRegistrant.*
+*.lock.bak
+
+# ---- Node / Neon backend ----
+neon-backend/node_modules/
+neon-backend/dist/
+neon-backend/.env
+npm-debug.log*
+
+# ---- Python backend (local testing) ----
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+data/
+*.db
+*.sqlite3
+
+# ---- editor / OS ----
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
