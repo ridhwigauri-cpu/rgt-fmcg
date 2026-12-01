@@ -1,0 +1,105 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: RGT The Smart Choice - mobile backend (FastAPI on AWS Lambda + API Gateway HTTP API)
+
+Parameters:
+  DatabaseUrl:
+    Type: String
+    NoEcho: true
+    Description: >-
+      Postgres connection string, jaise
+      postgresql://rgt:PASSWORD@rgt-db.xxxx.ap-south-1.rds.amazonaws.com:5432/rgt?sslmode=require
+  AdminPassword:
+    Type: String
+    NoEcho: true
+    Default: admin@123
+    Description: Pehla admin password (deploy ke baad app se badal lein)
+  WhatsAppToken:
+    Type: String
+    NoEcho: true
+    Default: ''
+    Description: Meta WhatsApp Cloud API token (khaali = wa.me link mode)
+  WhatsAppPhoneId:
+    Type: String
+    Default: ''
+    Description: WhatsApp business phone number ID
+  StageName:
+    Type: String
+    Default: prod
+  AllowedOrigin:
+    Type: String
+    Default: '*'
+
+Globals:
+  Function:
+    Timeout: 30
+    MemorySize: 512
+    Runtime: python3.12
+    Architectures:
+      - arm64
+
+Resources:
+  RgtHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: !Ref StageName
+      CorsConfiguration:
+        AllowOrigins:
+          - !Ref AllowedOrigin
+        AllowMethods:
+          - GET
+          - POST
+          - PATCH
+          - DELETE
+          - OPTIONS
+        AllowHeaders:
+          - '*'
+
+  RgtFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: rgt-smart-choice-api
+      CodeUri: ../backend/
+      Handler: lambda_handler.handler
+      Description: RGT The Smart Choice - orders, stock, khata, GST invoice, WhatsApp
+      Environment:
+        Variables:
+          DATABASE_URL: !Ref DatabaseUrl
+          RGT_ADMIN_PASS: !Ref AdminPassword
+          RGT_EXEC_PASS: exec@123
+          RGT_OTP_DEMO: '1'
+          WHATSAPP_TOKEN: !Ref WhatsAppToken
+          WHATSAPP_PHONE_ID: !Ref WhatsAppPhoneId
+          PG_POOL_MAX: '4'
+      Events:
+        Proxy:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref RgtHttpApi
+            Path: /{proxy+}
+            Method: ANY
+        Root:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref RgtHttpApi
+            Path: /
+            Method: ANY
+
+  # Zyada traffic par Lambda warm rakhne ke liye (optional, extra cost)
+  # RgtWarmUp:
+  #   Type: AWS::Events::Rule
+  #   Properties:
+  #     ScheduleExpression: rate(5 minutes)
+  #     Targets:
+  #       - Arn: !GetAtt RgtFunction.Arn
+  #         Id: warmup
+
+Outputs:
+  ApiUrl:
+    Description: App ke "Server URL" me yahi daalein
+    Value: !Sub 'https://${RgtHttpApi}.execute-api.${AWS::Region}.amazonaws.com'
+  FunctionName:
+    Value: !Ref RgtFunction
+  DocsUrl:
+    Description: Interactive API docs (Swagger)
+    Value: !Sub 'https://${RgtHttpApi}.execute-api.${AWS::Region}.amazonaws.com/docs'

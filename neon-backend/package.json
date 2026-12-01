@@ -1,0 +1,29 @@
+{
+  "name": "rgt-smart-choice-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "RGT The Smart Choice - backend API (Neon Function, Node.js 24)",
+  "type": "module",
+  "main": "dist/src/index.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "dev": "neon dev",
+    "deploy": "neon deploy",
+    "db:init": "npm run build && node dist/src/init-db.js",
+    "test": "npm run build && node dist/test/smoke.js"
+  },
+  "dependencies": {
+    "@neon/config": "^1.14.13",
+    "hono": "^4.6.0",
+    "pg": "^8.13.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/pg": "^8.11.10",
+    "typescript": "^5.7.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
