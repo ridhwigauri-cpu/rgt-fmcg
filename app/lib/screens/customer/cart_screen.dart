@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/models.dart';
+import '../../core/product_image.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -195,6 +196,8 @@ class _CartScreenState extends State<CartScreen> {
       padding: const EdgeInsets.symmetric(vertical: 7),
       child: Row(
         children: [
+          ProductImage(imageUrl: p.imageUrl, width: 38, height: 38, radius: 8),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

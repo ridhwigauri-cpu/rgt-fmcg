@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../core/session.dart';
 import '../core/theme.dart';
 import '../core/widgets.dart';
-import 'home_shell.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -47,13 +46,8 @@ class _LoginScreenState extends State<LoginScreen> {
     });
     try {
       await action();
-      if (!mounted) return;
-      if (_session.loggedIn) {
-        Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const HomeShell()),
-          (route) => false,
-        );
-      }
+      // Login hone par RootGate khud HomeShell dikha deta hai -
+      // yahan manual navigation karne se stack duplicate ho jata tha.
     } catch (e) {
       setState(() => _error = '$e');
     } finally {

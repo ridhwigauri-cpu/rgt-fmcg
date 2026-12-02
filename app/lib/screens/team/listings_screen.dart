@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/models.dart';
+import '../../core/product_image.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -116,6 +117,12 @@ class _ListingsScreenState extends State<ListingsScreen> {
                               },
                               child: Row(
                                 children: [
+                                  ProductImage(
+                                    imageUrl: p.imageUrl,
+                                    width: 46,
+                                    height: 46,
+                                  ),
+                                  const SizedBox(width: 10),
                                   Expanded(
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,

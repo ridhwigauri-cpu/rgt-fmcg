@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/models.dart';
+import '../../core/product_image.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -203,7 +204,7 @@ class _ShopScreenState extends State<ShopScreen> {
           crossAxisCount: cols,
           mainAxisSpacing: 10,
           crossAxisSpacing: 10,
-          mainAxisExtent: 214,
+          mainAxisExtent: 244,
         ),
         itemCount: items.length,
         itemBuilder: (context, i) => _ProductCard(
@@ -241,17 +242,11 @@ class _ProductCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            height: 34,
+          ProductImage(
+            imageUrl: product.imageUrl,
             width: double.infinity,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-                color: Rgt.primarySoft, borderRadius: BorderRadius.circular(8)),
-            child: Text(product.category,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                    fontSize: 10.5, fontWeight: FontWeight.w800, color: Rgt.primary)),
+            height: 64,
+            radius: 8,
           ),
           const SizedBox(height: 8),
           Text(product.name,

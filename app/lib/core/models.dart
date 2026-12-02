@@ -28,6 +28,10 @@ class Product {
   bool get lowStockFlag => stockQty <= lowStock;
   String get hsn => _s(raw['hsn']);
   double get gstRate => _d(raw['gst_rate']);
+
+  /// Real photo jab backend me aayegi tab `image_url` bhar jayega,
+  /// tab tak default placeholder dikhta hai.
+  String get imageUrl => _s(raw['image_url']);
 }
 
 class OrderItem {

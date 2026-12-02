@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/logout.dart';
 import '../core/session.dart';
 import '../core/theme.dart';
 import '../core/widgets.dart';
@@ -158,7 +159,7 @@ class _MoreScreen extends StatelessWidget {
             tooltip: 'Logout',
             onPressed: () async {
               final ok = await confirmDialog(context, 'Logout', 'Logout karna hai?');
-              if (ok) await session.logout();
+              if (ok) await performLogout(context);
             },
             icon: const Icon(Icons.logout),
           ),
@@ -217,7 +218,7 @@ class _MoreScreen extends StatelessWidget {
           TextButton(
             onPressed: () async {
               final ok = await confirmDialog(context, 'Logout', 'Logout karna hai?');
-              if (ok) await session.logout();
+              if (ok) await performLogout(context);
             },
             child: const Text('Logout', style: TextStyle(color: Rgt.red)),
           ),

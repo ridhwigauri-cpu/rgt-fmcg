@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/logout.dart';
 import '../../core/models.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
@@ -53,8 +54,7 @@ class _AccountScreenState extends State<AccountScreen> {
             onPressed: () async {
               final ok = await confirmDialog(context, 'Logout', 'Logout karna hai?');
               if (ok) {
-                await _session.logout();
-                if (context.mounted) Navigator.of(context).popUntil((r) => r.isFirst);
+                await performLogout(context);
               }
             },
             icon: const Icon(Icons.logout),
@@ -79,7 +79,7 @@ class _AccountScreenState extends State<AccountScreen> {
                       TextButton(
                         onPressed: () async {
                           final ok = await confirmDialog(context, 'Logout', 'Logout karna hai?');
-                          if (ok) await _session.logout();
+                          if (ok) await performLogout(context);
                         },
                         child: const Text('Logout', style: TextStyle(color: Rgt.red)),
                       ),
