@@ -21,13 +21,12 @@ jobs:
       - name: Create temporary Neon branch
         id: branch
         uses: neondatabase/create-branch-action@v6
-        database_name: <rgt>
 
         with:
           project_id: ${{ vars.NEON_PROJECT_ID }}
           branch_name: ${{ env.BRANCH }}
           api_key: ${{ secrets.NEON_API_KEY }}
-
+          database_name: rgt
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
