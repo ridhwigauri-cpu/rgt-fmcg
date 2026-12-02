@@ -1,4 +1,4 @@
-package in.rgt.rgt_smart_choice
+package com.rgt.smartchoice
 
 import io.flutter.embedding.android.FlutterActivity
 
