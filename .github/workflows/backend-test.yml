@@ -27,6 +27,7 @@ jobs:
           branch_name: ${{ env.BRANCH }}
           api_key: ${{ secrets.NEON_API_KEY }}
           database: rgt
+          role: rgt_owner
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
