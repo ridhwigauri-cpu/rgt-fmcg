@@ -19,6 +19,13 @@ android {
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
+    // image_picker_android plugin ke lint task me AGP/lint crash aata hai
+    // (JavaDocParser NoSuchMethodError). Release build ke liye lint band.
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
