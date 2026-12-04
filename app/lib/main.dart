@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'core/brand.dart';
 import 'core/session.dart';
 import 'core/theme.dart';
 import 'screens/home_shell.dart';
@@ -25,14 +26,15 @@ class RgtApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // MaterialApp sirf ek baar banta hai. Login/logout par sirf RootGate badalta hai,
-    // isliye navigator (aur pushed screens) rebuild ke beech crash nahi karte.
+    // MaterialApp ek hi baar banta hai - login/logout par sirf RootGate badalta hai,
+    // isliye navigator rebuild ke beech crash nahi hota.
     return MaterialApp(
       navigatorKey: appNavigatorKey,
       title: 'RGT The Smart Choice',
       debugShowCheckedModeBanner: false,
       theme: Rgt.theme(),
       home: const RootGate(),
+      builder: (context, child) => BrandWatermark(child: child ?? const SizedBox()),
     );
   }
 }

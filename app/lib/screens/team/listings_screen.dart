@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
+import '../../core/brand.dart';
 import '../../core/models.dart';
 import '../../core/product_image.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../../services/field_service.dart';
 
 class ListingsScreen extends StatefulWidget {
   const ListingsScreen({super.key});
@@ -16,6 +19,8 @@ class _ListingsScreenState extends State<ListingsScreen> {
   final _session = AppSession.instance;
   final _search = TextEditingController();
   List<Product> _products = [];
+  String _category = '';
+  bool _lowOnly = false;
   bool _loading = true;
   String? _error;
 
@@ -50,19 +55,44 @@ class _ListingsScreenState extends State<ListingsScreen> {
     }
   }
 
+  List<String> get _categories =>
+      _products.map((p) => p.category).toSet().toList()..sort();
+
   List<Product> get _visible {
     final q = _search.text.trim().toLowerCase();
-    if (q.isEmpty) return _products;
-    return _products
-        .where((p) => '${p.name} ${p.sku} ${p.category}'.toLowerCase().contains(q))
-        .toList();
+    return _products.where((p) {
+      if (_category.isNotEmpty && p.category != _category) return false;
+      if (_lowOnly && !p.lowStockFlag) return false;
+      if (q.isEmpty) return true;
+      return '${p.name} ${p.sku} ${p.category}'.toLowerCase().contains(q);
+    }).toList();
+  }
+
+  Widget _chip(String label, String value) {
+    final on = _category == value;
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: ChoiceChip(
+        label: Text(label),
+        selected: on,
+        onSelected: (_) => setState(() => _category = value),
+        showCheckmark: false,
+        selectedColor: Rgt.primary,
+        backgroundColor: Colors.white,
+        side: BorderSide(color: on ? Rgt.primary : Rgt.line),
+        labelStyle: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: on ? Colors.white : const Color(0xFF48574E)),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Listings'),
+        title: const BrandTitle('Listings', subtitle: 'RATE · STOCK · PHOTO'),
         actions: [
           if (_session.isAdmin)
             IconButton(
@@ -84,13 +114,44 @@ class _ListingsScreenState extends State<ListingsScreen> {
           Container(
             color: Colors.white,
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-            child: TextField(
-              controller: _search,
-              onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
-                hintText: 'Product search…',
-                prefixIcon: Icon(Icons.search, size: 20),
-              ),
+            child: Column(
+              children: [
+                TextField(
+                  controller: _search,
+                  onChanged: (_) => setState(() {}),
+                  decoration: const InputDecoration(
+                    hintText: 'Product search…',
+                    prefixIcon: Icon(Icons.search, size: 20),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 32,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    children: [
+                      _chip('Sab', ''),
+                      for (final cat in _categories) _chip(cat, cat),
+                      Padding(
+                        padding: const EdgeInsets.only(left: 4),
+                        child: FilterChip(
+                          label: const Text('Low stock'),
+                          selected: _lowOnly,
+                          onSelected: (v) => setState(() => _lowOnly = v),
+                          showCheckmark: false,
+                          selectedColor: Rgt.primary,
+                          backgroundColor: Colors.white,
+                          side: BorderSide(color: _lowOnly ? Rgt.primary : Rgt.line),
+                          labelStyle: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: _lowOnly ? Colors.white : const Color(0xFF48574E)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
           Expanded(
@@ -117,12 +178,6 @@ class _ListingsScreenState extends State<ListingsScreen> {
                               },
                               child: Row(
                                 children: [
-                                  ProductImage(
-                                    imageUrl: p.imageUrl,
-                                    width: 46,
-                                    height: 46,
-                                  ),
-                                  const SizedBox(width: 10),
                                   Expanded(
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -189,6 +244,8 @@ class _ProductEditSheetState extends State<ProductEditSheet> {
   late final TextEditingController _low;
   late final TextEditingController _hsn;
   late final TextEditingController _gst;
+  String? _imageUrl;
+  bool _uploading = false;
   bool _active = true;
   bool _saving = false;
 
@@ -209,6 +266,7 @@ class _ProductEditSheetState extends State<ProductEditSheet> {
     _low = TextEditingController(text: (p?.lowStock ?? 10).toStringAsFixed(0));
     _hsn = TextEditingController(text: p?.hsn ?? '');
     _gst = TextEditingController(text: (p?.gstRate ?? 5).toStringAsFixed(0));
+    _imageUrl = (p?.imageUrl ?? '').isEmpty ? null : p?.imageUrl;
     _active = p?.active ?? true;
   }
 
@@ -220,6 +278,20 @@ class _ProductEditSheetState extends State<ProductEditSheet> {
     super.dispose();
   }
 
+  Future<void> _pick(bool camera) async {
+    setState(() => _uploading = true);
+    try {
+      final data = await FieldService.instance.pickPhoto(
+        source: camera ? ImageSource.camera : ImageSource.gallery,
+      );
+      if (data != null) setState(() => _imageUrl = data);
+    } catch (e) {
+      if (mounted) showSnack(context, 'Photo nahi mili: $e', error: true);
+    } finally {
+      if (mounted) setState(() => _uploading = false);
+    }
+  }
+
   Future<void> _save() async {
     setState(() => _saving = true);
     final body = <String, dynamic>{
@@ -229,6 +301,7 @@ class _ProductEditSheetState extends State<ProductEditSheet> {
       'stock_qty': double.tryParse(_stock.text) ?? 0,
       'low_stock': double.tryParse(_low.text) ?? 0,
       'active': _active ? 1 : 0,
+      if (_imageUrl != null) 'image_url': _imageUrl,
     };
     if (_session.isAdmin) {
       body.addAll({
@@ -317,7 +390,35 @@ class _ProductEditSheetState extends State<ProductEditSheet> {
           children: [
             Text(_isNew ? 'Naya product' : (widget.product?.name ?? ''),
                 style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                ProductImage(imageUrl: _imageUrl, width: 84, height: 84, radius: 12),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: _uploading ? null : () => _pick(true),
+                        icon: const Icon(Icons.photo_camera_outlined, size: 18),
+                        label: Text(_uploading ? 'Upload ho raha…' : 'Camera se photo'),
+                      ),
+                      const SizedBox(height: 6),
+                      OutlinedButton.icon(
+                        onPressed: _uploading ? null : () => _pick(false),
+                        icon: const Icon(Icons.photo_library_outlined, size: 18),
+                        label: const Text('Gallery se photo'),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            const Text('Photo database me save hoti hai (max ~100 KB compress).',
+                style: TextStyle(fontSize: 10.5, color: Rgt.muted)),
+            const SizedBox(height: 12),
             if (admin || _isNew) ...[
               TextField(
                   controller: _name,

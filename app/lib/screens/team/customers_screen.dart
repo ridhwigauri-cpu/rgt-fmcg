@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../core/models.dart';
+import '../../core/product_image.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../../services/field_service.dart';
 
 class CustomersScreen extends StatefulWidget {
   const CustomersScreen({super.key});
@@ -311,6 +314,43 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                   style: const TextStyle(fontSize: 12.5, color: Rgt.muted)),
               Text('Credit limit: ${money(c.creditLimit)}',
                   style: const TextStyle(fontSize: 12.5, color: Rgt.muted)),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  ProductImage(imageUrl: c.photoUrl, width: 64, height: 64, radius: 10),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                            c.lat == 0 && c.lng == 0
+                                ? 'Shop location save nahi hui'
+                                : 'Location: ${FieldService.coordsText(c.lat, c.lng)}',
+                            style: const TextStyle(fontSize: 11.5, color: Rgt.muted)),
+                        if (c.capturedAt.isNotEmpty)
+                          Text('Photo: ${prettyDateTime(c.capturedAt)}',
+                              style: const TextStyle(fontSize: 11, color: Rgt.muted)),
+                        if (c.mapsUrl.isNotEmpty)
+                          TextButton(
+                            style: TextButton.styleFrom(
+                                padding: EdgeInsets.zero,
+                                minimumSize: const Size(0, 30),
+                                alignment: Alignment.centerLeft),
+                            onPressed: () async {
+                              await Clipboard.setData(ClipboardData(text: c.mapsUrl));
+                              if (context.mounted) {
+                                showSnack(context, 'Maps link copy ho gaya');
+                              }
+                            },
+                            child: const Text('Maps link copy karein',
+                                style: TextStyle(fontSize: 11.5)),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
               const SizedBox(height: 8),
               Row(
                 children: [
@@ -399,6 +439,10 @@ class _NewCustomerSheetState extends State<NewCustomerSheet> {
   final _state = TextEditingController(text: 'Delhi');
   final _credit = TextEditingController(text: '0');
   final _opening = TextEditingController(text: '0');
+  String? _photo;
+  double? _lat;
+  double? _lng;
+  bool _busy = false;
   bool _saving = false;
 
   @override
@@ -407,6 +451,38 @@ class _NewCustomerSheetState extends State<NewCustomerSheet> {
       c.dispose();
     }
     super.dispose();
+  }
+
+  Future<void> _takePhoto(bool camera) async {
+    setState(() => _busy = true);
+    try {
+      final data = await FieldService.instance.pickPhoto(
+        source: camera ? ImageSource.camera : ImageSource.gallery,
+        maxWidth: 900,
+        quality: 55,
+      );
+      if (data != null) setState(() => _photo = data);
+    } catch (e) {
+      if (mounted) showSnack(context, 'Photo nahi mili: $e', error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _takeLocation() async {
+    setState(() => _busy = true);
+    try {
+      final p = await FieldService.instance.currentPosition();
+      setState(() {
+        _lat = p.latitude;
+        _lng = p.longitude;
+      });
+      if (mounted) showSnack(context, 'Location mil gayi');
+    } catch (e) {
+      if (mounted) showSnack(context, '$e', error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _save() async {
@@ -427,6 +503,10 @@ class _NewCustomerSheetState extends State<NewCustomerSheet> {
         'state': _state.text.trim(),
         'credit_limit': double.tryParse(_credit.text) ?? 0,
         'opening_balance': double.tryParse(_opening.text) ?? 0,
+        if (_photo != null) 'photo_url': _photo,
+        if (_lat != null) 'lat': _lat,
+        if (_lng != null) 'lng': _lng,
+        if (_lat != null) 'geo_address': '${_area.text.trim()} ${_route.text.trim()}'.trim(),
       });
       if (mounted) Navigator.pop(context);
     } catch (e) {
@@ -509,6 +589,39 @@ class _NewCustomerSheetState extends State<NewCustomerSheet> {
                         decoration: const InputDecoration(labelText: 'Opening udhaar ₹'))),
               ],
             ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                ProductImage(imageUrl: _photo, width: 72, height: 72, radius: 10),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: _busy ? null : () => _takePhoto(true),
+                        icon: const Icon(Icons.photo_camera_outlined, size: 18),
+                        label: const Text('Dukaan ki photo'),
+                      ),
+                      const SizedBox(height: 6),
+                      OutlinedButton.icon(
+                        onPressed: _busy ? null : _takeLocation,
+                        icon: const Icon(Icons.my_location, size: 18),
+                        label: Text(_lat == null
+                            ? 'Shop ki GPS location'
+                            : FieldService.coordsText(_lat!, _lng!)),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+                _lat == null
+                    ? 'Photo + GPS se pata chalta hai ki customer visit site par hui thi.'
+                    : 'GPS capture ho gaya — save karte hi customer ke saath jud jayega.',
+                style: const TextStyle(fontSize: 10.5, color: Rgt.muted)),
             const SizedBox(height: 14),
             FilledButton(
               onPressed: _saving ? null : _save,

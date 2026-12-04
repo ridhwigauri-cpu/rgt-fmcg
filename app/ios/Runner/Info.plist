@@ -6,6 +6,12 @@
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+		<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Executive ki duty location admin ko dikhane ke liye GPS chahiye.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Product aur dukaan ki photo lene ke liye camera chahiye.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Gallery se product photo chunne ke liye.</string>
 	<key>CFBundleDisplayName</key>
 	<string>RGT Smart Choice</string>
 	<key>CFBundleExecutable</key>

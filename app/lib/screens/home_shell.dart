@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../core/brand.dart';
 import '../core/logout.dart';
 import '../core/session.dart';
 import '../core/theme.dart';
 import '../core/widgets.dart';
+import 'about_screen.dart';
 import 'customer/account_screen.dart';
 import 'customer/cart_screen.dart';
 import 'customer/customer_orders_screen.dart';
@@ -15,7 +17,9 @@ import 'team/dashboard_screen.dart';
 import 'team/listings_screen.dart';
 import 'team/loading_sheet_screen.dart';
 import 'team/order_box_screen.dart';
+import 'team/beats_screen.dart';
 import 'team/payments_screen.dart';
+import 'team/tracking_screen.dart';
 import 'team/reports_screen.dart';
 
 class _Destination {
@@ -43,6 +47,7 @@ class _HomeShellState extends State<HomeShell> {
         _Destination(Icons.receipt_long_outlined, 'Orders', (_) => const CustomerOrdersScreen()),
         _Destination(Icons.local_offer_outlined, 'Offers', (_) => const OffersScreen()),
         _Destination(Icons.account_balance_wallet_outlined, 'Account', (_) => const AccountScreen()),
+        _Destination(Icons.info_outline, 'About', (_) => const AboutScreen()),
       ];
     }
     if (_session.isExecutive) {
@@ -104,7 +109,11 @@ class _HomeShellState extends State<HomeShell> {
 
     return Scaffold(
       body: body,
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const BrandFooter(compact: true),
+          NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: (i) => setState(() => _index = i),
         backgroundColor: Colors.white,
@@ -119,6 +128,8 @@ class _HomeShellState extends State<HomeShell> {
                   : Icon(d.icon),
               label: d.label,
             ),
+        ],
+          ),
         ],
       ),
     );
@@ -137,17 +148,21 @@ class _MoreScreen extends StatelessWidget {
         ['Customers', Icons.people_outline, const CustomersScreen()],
         ['Collections', Icons.payments_outlined, const PaymentsScreen()],
         ['Offers', Icons.local_offer_outlined, const OffersScreen()],
+        ['About Us', Icons.info_outline, const AboutScreen()],
       ]);
     } else {
       items.addAll([
         ['Listings', Icons.inventory_2_outlined, const ListingsScreen()],
         ['Offers', Icons.local_offer_outlined, const OffersScreen()],
         ['Customers', Icons.people_outline, const CustomersScreen()],
+        ['Executive Tracking', Icons.my_location, const TrackingScreen()],
+        ['Beat Plan', Icons.route_outlined, const BeatsScreen()],
         ['Reports', Icons.bar_chart, const ReportsScreen()],
         ['Stock', Icons.warehouse_outlined, const _StockReportWrapper()],
         ['Targets', Icons.flag_outlined, const TargetsScreen()],
         ['Team & Logins', Icons.group_outlined, const UsersScreen()],
         ['Settings', Icons.settings_outlined, const SettingsScreen()],
+        ['About Us', Icons.info_outline, const AboutScreen()],
       ]);
     }
 

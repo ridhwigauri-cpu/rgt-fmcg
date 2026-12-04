@@ -30,6 +30,7 @@ async function main(): Promise<void> {
   }
   console.log('Schema bana rahe hain…');
   await runFile('00-schema.sql');
+  await runFile('02-field-ops.sql');
 
   const pool = getPool();
   const { rows } = await pool.query('SELECT COUNT(*)::int AS c FROM products');

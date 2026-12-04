@@ -148,9 +148,7 @@ class AppSession extends ChangeNotifier {
     } catch (_) {}
   }
 
-  /// Local session turant clear hota hai (UI foran login screen par),
-  /// server ko logout bataana background me chalta hai - fail ho to bhi koi
-  /// farak nahi padta, kyunki token device se hata diya gaya hai.
+  /// Local session turant clear (UI foran login screen), server call background me.
   Future<void> logout() async {
     final oldApi = token != null ? api : null;
     token = null;
@@ -161,9 +159,7 @@ class AppSession extends ChangeNotifier {
     if (oldApi != null) {
       try {
         await oldApi.logout();
-      } catch (_) {
-        // offline / server down - ignore
-      }
+      } catch (_) {}
     }
   }
 

@@ -11,6 +11,10 @@ import {
   DEFAULT_SETTINGS, getSetting, nextInvoiceNo, nextOrderNo, orderWithItems, reservedMap,
   setSetting, setStatus, STATUS_LABEL, NEXT_ALLOWED, type OrderLine,
 } from './logic.js';
+import {
+  addPing, beatCustomers, beatVisitsToday, closeBeatVisit, currentBeatVisit, currentDuty,
+  dutySummary, listBeats, startBeatVisit, startDuty, stopDuty, todayPings, trackingOverview,
+} from './fieldops.js';
 import { buildMessage, notify, providerReady, TEMPLATES } from './notify.js';
 import { cleanPhone, int, money, num, today, ts } from './util.js';
 
@@ -221,7 +225,7 @@ app.post('/api/products', async (c) => {
   return c.json(created);
 });
 
-const EXEC_FIELDS = ['mrp', 'price', 'stock_qty', 'low_stock', 'active', 'purchase_rate'];
+const EXEC_FIELDS = ['mrp', 'price', 'stock_qty', 'low_stock', 'active', 'purchase_rate', 'image_url'];
 const ADMIN_FIELDS = [...EXEC_FIELDS, 'name', 'category', 'brand', 'unit', 'sku', 'hsn', 'gst_rate'];
 
 app.patch('/api/products/:pid', async (c) => {
@@ -415,16 +419,21 @@ app.post('/api/orders', async (c) => {
   const stamp = ts();
   const orderNo = await nextOrderNo();
 
+  let beat: Row | null = null;
+  if (user.role === 'executive') {
+    beat = await currentBeatVisit(Number(user.id));
+  }
   const orderId = await withTx(async (r) => {
     const created = await one<{ id: number }>(
       `INSERT INTO orders (order_no,customer_id,executive_id,status,subtotal,offer_discount,manual_discount,total,
                            taxable_value,cgst,sgst,igst,tax_total,place_of_supply,
-                           offers_json,notes,address,created_by,updated_by,created_at,updated_at)
-       VALUES ($1,$2,NULL,'placed',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$16,$17,$17) RETURNING id`,
+                           offers_json,notes,address,created_by,updated_by,created_at,updated_at,
+                           beat_id,beat_name)
+       VALUES ($1,$2,NULL,'placed',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$16,$17,$17,$18,$19) RETURNING id`,
       [orderNo, customerId, subtotal, offerDiscount, manual, total,
         tax.taxable_value, tax.cgst, tax.sgst, tax.igst, tax.tax_total, cust.state ?? 'Delhi',
         JSON.stringify(applied), String(b.notes ?? ''), String(b.address || cust.address || ''),
-        user.name, stamp],
+        user.name, stamp, beat?.beat_id ?? null, beat?.beat_name ?? null],
       r,
     );
     const id = Number(created!.id);
@@ -677,10 +686,13 @@ app.post('/api/customers', async (c) => {
   const stamp = ts();
   const created = await withTx(async (r) => {
     const cust = await one(
-      `INSERT INTO customers (name,shop_name,phone,area,route,address,credit_limit,opening_balance,gstin,state,notes,active,created_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,1,$12) RETURNING *`,
+      `INSERT INTO customers (name,shop_name,phone,area,route,address,credit_limit,opening_balance,gstin,state,notes,
+                              photo_url,lat,lng,geo_address,captured_at,active,created_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,1,$17) RETURNING *`,
       [b.name ?? '', b.shop_name ?? '', phone, b.area ?? '', b.route ?? '', b.address ?? '',
-        num(b.credit_limit), num(b.opening_balance), b.gstin ?? '', b.state || 'Delhi', b.notes ?? '', stamp],
+        num(b.credit_limit), num(b.opening_balance), b.gstin ?? '', b.state || 'Delhi', b.notes ?? '',
+        b.photo_url ?? null, b.lat ?? null, b.lng ?? null, b.geo_address ?? null,
+        b.captured_at ?? (b.photo_url ? stamp : null), stamp],
       r,
     );
     await r.query(
@@ -721,7 +733,8 @@ app.patch('/api/customers/:cid', async (c) => {
   need(user, 'admin', 'executive');
   const cid = int(c.req.param('cid'));
   const allowed = ['name', 'shop_name', 'phone', 'area', 'route', 'address', 'credit_limit',
-    'opening_balance', 'gstin', 'state', 'notes', 'active'];
+    'opening_balance', 'gstin', 'state', 'notes', 'active',
+    'photo_url', 'lat', 'lng', 'geo_address', 'captured_at'];
   const b = await body(c);
   const sets: string[] = [];
   const params: unknown[] = [];
@@ -1129,7 +1142,127 @@ app.get('/api/dashboard', async (c) => {
     outstanding_total: money(outstanding),
     low_stock: low,
     recent_orders: recent,
+    exec_tracking: await trackingOverview(),
   });
+});
+
+
+// ---------------------------------------------------------------- field ops (duty, GPS, beats)
+
+app.post('/api/exec/duty', async (c) => {
+  const user = await authUser(c);
+  need(user, 'executive');
+  const b = await body(c);
+  if (String(b.action ?? 'start') === 'stop') return c.json(await stopDuty(Number(user.id)));
+  const row = await startDuty(Number(user.id));
+  return c.json({ ok: true, duty: row });
+});
+
+app.get('/api/exec/duty', async (c) => {
+  const user = await authUser(c);
+  need(user, 'executive', 'admin');
+  const execId = user.role === 'executive' ? Number(user.id) : int(c.req.query('executive_id'));
+  if (!execId) throw new HttpError(400, 'executive_id zaroori hai');
+  return c.json(await dutySummary(execId));
+});
+
+app.post('/api/exec/location', async (c) => {
+  const user = await authUser(c);
+  need(user, 'executive');
+  const b = await body(c);
+  const row = await addPing(Number(user.id), b);
+  return c.json({ ok: true, ping: row });
+});
+
+app.get('/api/exec/locations', async (c) => {
+  const user = await authUser(c);
+  need(user, 'admin', 'executive');
+  const execId = user.role === 'executive' ? Number(user.id) : int(c.req.query('executive_id'));
+  if (!execId) throw new HttpError(400, 'executive_id zaroori hai');
+  return c.json(await todayPings(execId, c.req.query('date') ?? ''));
+});
+
+app.get('/api/exec/tracking', async (c) => {
+  const user = await authUser(c);
+  need(user, 'admin');
+  return c.json(await trackingOverview());
+});
+
+app.get('/api/beats', async (c) => {
+  await authUser(c);
+  return c.json(await listBeats(c.req.query('active') === '1'));
+});
+
+app.post('/api/beats', async (c) => {
+  const user = await authUser(c);
+  need(user, 'admin');
+  const b = await body(c);
+  if (!String(b.name ?? '').trim()) throw new HttpError(400, 'Beat ka naam zaroori hai');
+  const row = await one(
+    `INSERT INTO beats (name,area,route,day_of_week,note,active,created_at)
+     VALUES ($1,$2,$3,$4,$5,1,$6) RETURNING *`,
+    [String(b.name).trim(), b.area ?? '', b.route ?? '', b.day_of_week ?? 'all', b.note ?? '', ts()],
+  );
+  return c.json(row);
+});
+
+app.patch('/api/beats/:id', async (c) => {
+  const user = await authUser(c);
+  need(user, 'admin');
+  const id = int(c.req.param('id'));
+  const allowed = ['name', 'area', 'route', 'day_of_week', 'note', 'active'];
+  const b = await body(c);
+  const sets: string[] = [];
+  const params: unknown[] = [];
+  for (const [k, v] of Object.entries(b)) {
+    if (!allowed.includes(k)) continue;
+    params.push(v);
+    sets.push(`${k} = $${params.length}`);
+  }
+  if (!sets.length) throw new HttpError(400, 'Kuch bhi update karne ko nahi mila');
+  params.push(id);
+  await db.query(`UPDATE beats SET ${sets.join(', ')} WHERE id = $${params.length}`, params);
+  return c.json(await one('SELECT * FROM beats WHERE id = $1', [id]));
+});
+
+app.delete('/api/beats/:id', async (c) => {
+  const user = await authUser(c);
+  need(user, 'admin');
+  await db.query('UPDATE beats SET active = 0 WHERE id = $1', [int(c.req.param('id'))]);
+  return c.json({ ok: true });
+});
+
+app.get('/api/beats/:id/customers', async (c) => {
+  await authUser(c);
+  return c.json(await beatCustomers(int(c.req.param('id'))));
+});
+
+app.get('/api/exec/beat', async (c) => {
+  const user = await authUser(c);
+  need(user, 'executive', 'admin');
+  const execId = user.role === 'executive' ? Number(user.id) : int(c.req.query('executive_id'));
+  return c.json({ beat: execId ? await currentBeatVisit(execId) : null });
+});
+
+app.post('/api/exec/beat', async (c) => {
+  const user = await authUser(c);
+  need(user, 'executive');
+  const b = await body(c);
+  const beatId = int(b.beat_id);
+  if (!beatId) throw new HttpError(400, 'beat_id zaroori hai');
+  return c.json({ ok: true, beat: await startBeatVisit(Number(user.id), beatId) });
+});
+
+app.post('/api/exec/beat/close', async (c) => {
+  const user = await authUser(c);
+  need(user, 'executive');
+  return c.json(await closeBeatVisit(Number(user.id)));
+});
+
+app.get('/api/reports/beat-visits', async (c) => {
+  const user = await authUser(c);
+  need(user, 'admin');
+  return c.json(await beatVisitsToday());
 });
 
 // ---------------------------------------------------------------- settings / users / notifications

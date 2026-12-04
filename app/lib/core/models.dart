@@ -27,11 +27,10 @@ class Product {
   bool get active => _b(raw['active']);
   bool get lowStockFlag => stockQty <= lowStock;
   String get hsn => _s(raw['hsn']);
-  double get gstRate => _d(raw['gst_rate']);
 
-  /// Real photo jab backend me aayegi tab `image_url` bhar jayega,
-  /// tab tak default placeholder dikhta hai.
+  /// Product photo (base64 data URL ya http link).
   String get imageUrl => _s(raw['image_url']);
+  double get gstRate => _d(raw['gst_rate']);
 }
 
 class OrderItem {
@@ -111,6 +110,13 @@ class Customer {
   String get address => _s(raw['address']);
   String get gstin => _s(raw['gstin']);
   String get state => _s(raw['state']);
+  String get photoUrl => _s(raw['photo_url']);
+  double get lat => _d(raw['lat']);
+  double get lng => _d(raw['lng']);
+  String get geoAddress => _s(raw['geo_address']);
+  String get capturedAt => _s(raw['captured_at']);
+  String get mapsUrl =>
+      (lat == 0 && lng == 0) ? '' : 'https://www.google.com/maps?q=$lat,$lng';
   double get creditLimit => _d(raw['credit_limit']);
   double get openingBalance => _d(raw['opening_balance']);
   bool get active => _b(raw['active']);
@@ -184,4 +190,49 @@ class AppUser {
   bool get active => _b(raw['active']);
   Map<String, dynamic> get customer => asMap(raw['customer']);
   Map<String, dynamic> get balance => asMap(raw['balance']);
+}
+
+class Beat {
+  Beat(this.raw);
+  final Map<String, dynamic> raw;
+
+  int get id => _i(raw['id']);
+  String get name => _s(raw['name']);
+  String get area => _s(raw['area']);
+  String get route => _s(raw['route']);
+  String get dayOfWeek => _s(raw['day_of_week']);
+  String get note => _s(raw['note']);
+  bool get active => _b(raw['active']);
+  String get subtitle => [area, route.isEmpty ? '' : 'Route $route', dayOfWeek]
+      .where((e) => e.isNotEmpty)
+      .join(' · ');
+}
+
+class BeatVisit {
+  BeatVisit(this.raw);
+  final Map<String, dynamic> raw;
+
+  int get id => _i(raw['id']);
+  int get beatId => _i(raw['beat_id']);
+  String get beatName => _s(raw['beat_name']);
+  String get startedAt => _s(raw['started_at']);
+  String get endedAt => _s(raw['ended_at']);
+  String get status => _s(raw['status']);
+}
+
+class TrackingRow {
+  TrackingRow(this.raw);
+  final Map<String, dynamic> raw;
+
+  int get executiveId => _i(raw['executive_id']);
+  String get name => _s(raw['name']);
+  String get phone => _s(raw['phone']);
+  bool get onDuty => _b(raw['on_duty']);
+  String get dutySince => _s(raw['duty_since']);
+  String get beatName => _s(raw['beat_name']);
+  String get lastSeen => _s(raw['last_seen']);
+  double get kmToday => _d(raw['km_today']);
+  int get pingCount => _i(raw['ping_count']);
+  String get mapsUrl => _s(raw['maps_url']);
+  bool get hasLocation => mapsUrl.isNotEmpty;
 }

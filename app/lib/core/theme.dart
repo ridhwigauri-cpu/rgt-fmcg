@@ -2,16 +2,17 @@ import 'package:flutter/material.dart';
 
 /// RGT brand colours + text + number formatting helpers.
 class Rgt {
-  // Logo se liye gaye brand colours
-  static const primary = Color(0xFF1B2A5B);      // navy (RGT wordmark)
-  static const primaryDark = Color(0xFF121D40);
-  static const primarySoft = Color(0xFFEAF0F9);
-  static const accent = Color(0xFF1E77B4);       // blue (cart mark)
-  static const accentSoft = Color(0xFFE6F2FA);
-  static const bg = Color(0xFFF4F6F4);
-  static const line = Color(0xFFE3E8E3);
-  static const ink = Color(0xFF1B241E);
-  static const muted = Color(0xFF6B7A70);
+  // Brand palette - sirf teen colours: navy, blue, white
+  static const primary = Color(0xFF0F1F3D);      // navy blue (headers, buttons)
+  static const primaryDark = Color(0xFF0A1730);
+  static const primarySoft = Color(0xFFE8EEF7);
+  static const accent = Color(0xFF1F6FD0);       // blue (links, highlights)
+  static const accentSoft = Color(0xFFE7F0FC);
+  static const white = Color(0xFFFFFFFF);
+  static const bg = Color(0xFFF6F8FC);
+  static const line = Color(0xFFDCE4F0);
+  static const ink = Color(0xFF0F1B2D);
+  static const muted = Color(0xFF64748B);
   static const red = Color(0xFFB42318);
   static const redSoft = Color(0xFFFDEAEA);
   static const amber = Color(0xFFB45309);
@@ -30,7 +31,7 @@ class Rgt {
         secondary: accent,
         surface: Colors.white,
       ),
-      scaffoldBackgroundColor: bg,
+      scaffoldBackgroundColor: Colors.transparent,
       fontFamily: 'Roboto',
     );
     return base.copyWith(

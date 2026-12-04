@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/brand.dart';
 import '../core/session.dart';
 import '../core/theme.dart';
 import '../core/widgets.dart';
@@ -46,8 +47,7 @@ class _LoginScreenState extends State<LoginScreen> {
     });
     try {
       await action();
-      // Login hone par RootGate khud HomeShell dikha deta hai -
-      // yahan manual navigation karne se stack duplicate ho jata tha.
+      // Login hone par RootGate khud HomeShell dikhata hai.
     } catch (e) {
       setState(() => _error = '$e');
     } finally {
@@ -174,6 +174,11 @@ class _LoginScreenState extends State<LoginScreen> {
                         'Demo login\nAdmin: admin / admin@123\nExecutive: ravi / exec@123\nCustomer: 9810012345 (OTP screen par dikhega)',
                         style: TextStyle(fontSize: 11.5, color: Color(0xFF6B4D10), height: 1.5),
                       ),
+                    ),
+                    const SizedBox(height: 14),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: const BrandFooter(),
                     ),
                   ],
                 ),

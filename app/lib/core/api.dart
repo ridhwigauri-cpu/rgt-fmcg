@@ -232,6 +232,50 @@ class Api {
       Map<String, dynamic>.from(
           await get('/reports/loading-sheet', query: {'date': date, 'route': route}));
 
+  // ---------------- field ops (duty, GPS, beats) ----------------
+
+  Future<Map<String, dynamic>> dutyStatus({int executiveId = 0}) async =>
+      Map<String, dynamic>.from(await get('/exec/duty',
+          query: {'executive_id': executiveId == 0 ? '' : '$executiveId'}));
+
+  Future<Map<String, dynamic>> setDuty(String action) async =>
+      Map<String, dynamic>.from(await post('/exec/duty', {'action': action}));
+
+  Future<Map<String, dynamic>> pingLocation(Map<String, dynamic> body) async =>
+      Map<String, dynamic>.from(await post('/exec/location', body));
+
+  Future<List<dynamic>> tracking() async => (await get('/exec/tracking')) as List<dynamic>;
+
+  Future<List<dynamic>> locations({int executiveId = 0, String date = ''}) async =>
+      (await get('/exec/locations', query: {
+        'executive_id': executiveId == 0 ? '' : '$executiveId',
+        'date': date,
+      })) as List<dynamic>;
+
+  Future<List<dynamic>> beats({bool activeOnly = false}) async =>
+      (await get('/beats', query: {'active': activeOnly ? '1' : ''})) as List<dynamic>;
+
+  Future<Map<String, dynamic>> createBeat(Map<String, dynamic> body) async =>
+      Map<String, dynamic>.from(await post('/beats', body));
+
+  Future<Map<String, dynamic>> updateBeat(int id, Map<String, dynamic> body) async =>
+      Map<String, dynamic>.from(await patch('/beats/$id', body));
+
+  Future<void> deleteBeat(int id) => delete('/beats/$id');
+
+  Future<List<dynamic>> beatCustomers(int beatId) async =>
+      (await get('/beats/$beatId/customers')) as List<dynamic>;
+
+  Future<Map<String, dynamic>> currentBeat() async =>
+      Map<String, dynamic>.from(await get('/exec/beat'));
+
+  Future<Map<String, dynamic>> selectBeat(int beatId) async =>
+      Map<String, dynamic>.from(await post('/exec/beat', {'beat_id': beatId}));
+
+  Future<void> closeBeat() => post('/exec/beat/close');
+
+  Future<List<dynamic>> beatVisits() async => (await get('/reports/beat-visits')) as List<dynamic>;
+
   // ---------------- users / settings ----------------
   Future<List<dynamic>> users() async => (await get('/users')) as List<dynamic>;
 

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/brand.dart';
 import '../../core/models.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
@@ -16,6 +17,8 @@ class OffersScreen extends StatefulWidget {
 class _OffersScreenState extends State<OffersScreen> {
   final _session = AppSession.instance;
   List<Offer> _offers = [];
+  String _typeFilter = '';
+  bool _activeOnly = false;
   bool _loading = true;
   String? _error;
 
@@ -48,7 +51,7 @@ class _OffersScreenState extends State<OffersScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Offers'),
+        title: const BrandTitle('Offers', subtitle: 'CURRENT SCHEMES'),
         actions: [
           if (_session.isAdmin)
             IconButton(
@@ -70,9 +73,11 @@ class _OffersScreenState extends State<OffersScreen> {
                   child: ListView(
                     padding: const EdgeInsets.all(12),
                     children: [
-                      if (_offers.isEmpty)
+                      _filterBar(),
+                      const SizedBox(height: 10),
+                      if (_visible.isEmpty)
                         const EmptyView('Abhi koi offer nahi hai', icon: Icons.local_offer_outlined),
-                      for (final o in _offers) ...[
+                      for (final o in _visible) ...[
                         AppCard(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -131,6 +136,78 @@ class _OffersScreenState extends State<OffersScreen> {
                     ],
                   ),
                 ),
+    );
+  }
+
+  List<Offer> get _visible => _offers.where((o) {
+        if (_activeOnly && !o.active) return false;
+        if (_typeFilter.isEmpty) return true;
+        if (_typeFilter == 'percent') return o.type == 'percent' || o.type == 'category_percent' || o.type == 'product_percent';
+        if (_typeFilter == 'flat') return o.type == 'flat';
+        return o.type == _typeFilter;
+      }).toList();
+
+  Widget _filterBar() {
+    final types = <List<String>>[
+      ['', 'Sab'],
+      ['percent', '% off'],
+      ['flat', '₹ off'],
+      ['category_percent', 'Category'],
+      ['product_percent', 'Product'],
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          height: 32,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            children: [
+              for (final t in types)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    label: Text(t[1]),
+                    selected: _typeFilter == t[0],
+                    showCheckmark: false,
+                    onSelected: (_) => setState(() => _typeFilter = t[0]),
+                    selectedColor: Rgt.primary,
+                    backgroundColor: Colors.white,
+                    side: BorderSide(color: _typeFilter == t[0] ? Rgt.primary : Rgt.line),
+                    labelStyle: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: _typeFilter == t[0] ? Colors.white : const Color(0xFF48574E)),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        if (_session.isAdmin)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Row(
+              children: [
+                FilterChip(
+                  label: const Text('Sirf active'),
+                  selected: _activeOnly,
+                  showCheckmark: false,
+                  onSelected: (v) => setState(() => _activeOnly = v),
+                  selectedColor: Rgt.primary,
+                  backgroundColor: Colors.white,
+                  side: BorderSide(color: _activeOnly ? Rgt.primary : Rgt.line),
+                  labelStyle: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: _activeOnly ? Colors.white : const Color(0xFF48574E)),
+                ),
+                const SizedBox(width: 8),
+                Text('${_visible.length} offers',
+                    style: const TextStyle(fontSize: 11.5, color: Rgt.muted)),
+              ],
+            ),
+          ),
+      ],
     );
   }
 
