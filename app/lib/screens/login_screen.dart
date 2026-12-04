@@ -18,17 +18,9 @@ class _LoginScreenState extends State<LoginScreen> {
   final _otp = TextEditingController();
   final _username = TextEditingController();
   final _password = TextEditingController();
-  final _server = TextEditingController();
   bool _otpSent = false;
   bool _busy = false;
-  bool _showServer = false;
   String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    _server.text = _session.baseUrl;
-  }
 
   @override
   void dispose() {
@@ -36,7 +28,6 @@ class _LoginScreenState extends State<LoginScreen> {
     _otp.dispose();
     _username.dispose();
     _password.dispose();
-    _server.dispose();
     super.dispose();
   }
 
@@ -101,25 +92,18 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Row(
-                      children: [
-                        const BrandLogo(markOnly: true, height: 48),
-                        const SizedBox(width: 12),
-                        const Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('RGT The Smart Choice',
-                                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
-                              Text('RGT CONSUMER PRODUCTS (OPC) PVT LTD',
-                                  style: TextStyle(
-                                      fontSize: 9.5, letterSpacing: 1, color: Rgt.muted)),
-                            ],
-                          ),
-                        ),
-                      ],
+                    // Poora brand logo
+                    Center(
+                      child: Image.asset('assets/logo.png', height: 76, fit: BoxFit.contain),
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 10),
+                    Center(
+                      child: Text('A unit of RGT Consumer Products (OPC) Pvt Ltd',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                              fontSize: 10, letterSpacing: .4, color: Rgt.muted)),
+                    ),
+                    const SizedBox(height: 18),
                     Container(
                       padding: const EdgeInsets.all(4),
                       decoration: BoxDecoration(
@@ -139,40 +123,34 @@ class _LoginScreenState extends State<LoginScreen> {
                       Text(_error!, style: const TextStyle(color: Rgt.red, fontSize: 13)),
                     ],
                     const SizedBox(height: 14),
-                    TextButton(
-                      onPressed: () => setState(() => _showServer = !_showServer),
-                      child: Text(_showServer ? 'Server setting band karein' : 'Server URL badlein',
-                          style: const TextStyle(fontSize: 12.5)),
-                    ),
-                    if (_showServer) ...[
-                      TextField(
-                        controller: _server,
-                        decoration: const InputDecoration(
-                            labelText: 'Server URL', hintText: 'https://api.example.com'),
-                      ),
-                      const SizedBox(height: 8),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: OutlinedButton(
-                          onPressed: () async {
-                            await _session.setBaseUrl(_server.text);
-                            if (mounted) showSnack(context, 'Server URL save ho gaya');
-                          },
-                          child: const Text('Save'),
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 6),
                     Container(
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 12),
                       decoration: BoxDecoration(
-                        color: Rgt.accentSoft,
+                        color: Rgt.primarySoft,
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: const Color(0xFFE6C987)),
                       ),
-                      child: const Text(
-                        'Demo login\nAdmin: admin / admin@123\nExecutive: ravi / exec@123\nCustomer: 9810012345 (OTP screen par dikhega)',
-                        style: TextStyle(fontSize: 11.5, color: Color(0xFF6B4D10), height: 1.5),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 7,
+                            height: 7,
+                            decoration: const BoxDecoration(
+                                color: Color(0xFF16A34A), shape: BoxShape.circle),
+                          ),
+                          const SizedBox(width: 7),
+                          Flexible(
+                            child: Text(
+                              'RGT Group ke server se jud gaya',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: Rgt.primary),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     const SizedBox(height: 14),

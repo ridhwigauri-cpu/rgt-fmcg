@@ -81,7 +81,6 @@ class BrandFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = dark ? Colors.white : Rgt.ink;
     final sub = dark ? const Color(0xFFB9C7DE) : Rgt.muted;
     return Container(
       width: double.infinity,
@@ -104,16 +103,8 @@ class BrandFooter extends StatelessWidget {
           : Column(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Image.asset('assets/logo_mark_white.png', height: 20),
-                    const SizedBox(width: 8),
-                    Text(brand,
-                        style: TextStyle(
-                            fontSize: 13, fontWeight: FontWeight.w800, color: fg)),
-                  ],
-                ),
+                // poora brand logo (white version, navy background par)
+                Image.asset('assets/logo_white.png', height: 34, fit: BoxFit.contain),
                 const SizedBox(height: 6),
                 Text('A unit of $parent',
                     textAlign: TextAlign.center,
