@@ -279,6 +279,10 @@ class Api {
   // ---------------- users / settings ----------------
   Future<List<dynamic>> users() async => (await get('/users')) as List<dynamic>;
 
+  /// Apni profile photo (customer / executive / admin - sabhi).
+  Future<void> updateMyPhoto(String dataUrl) =>
+      post('/me/photo', {'photo_url': dataUrl});
+
   Future<void> createUser(Map<String, dynamic> body) => post('/users', body);
   Future<void> updateUser(int id, Map<String, dynamic> body) => patch('/users/$id', body);
 

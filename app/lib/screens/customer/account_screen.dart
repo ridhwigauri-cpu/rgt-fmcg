@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/logout.dart';
+import '../../core/profile.dart';
 import '../../core/models.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
@@ -49,7 +50,8 @@ class _AccountScreenState extends State<AccountScreen> {
       appBar: AppBar(
         title: const Text('Mera Account'),
         actions: [
-          IconButton(
+              const ProfilePhotoButton(size: 32),
+              IconButton(
             tooltip: 'Logout',
             onPressed: () async {
               final ok = await confirmDialog(context, 'Logout', 'Logout karna hai?');

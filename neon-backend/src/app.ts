@@ -687,12 +687,13 @@ app.post('/api/customers', async (c) => {
   const created = await withTx(async (r) => {
     const cust = await one(
       `INSERT INTO customers (name,shop_name,phone,area,route,address,credit_limit,opening_balance,gstin,state,notes,
-                              photo_url,lat,lng,geo_address,captured_at,active,created_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,1,$17) RETURNING *`,
+                              photo_url,lat,lng,geo_address,captured_at,assigned_executive_id,active,created_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,1,$18) RETURNING *`,
       [b.name ?? '', b.shop_name ?? '', phone, b.area ?? '', b.route ?? '', b.address ?? '',
         num(b.credit_limit), num(b.opening_balance), b.gstin ?? '', b.state || 'Delhi', b.notes ?? '',
         b.photo_url ?? null, b.lat ?? null, b.lng ?? null, b.geo_address ?? null,
-        b.captured_at ?? (b.photo_url ? stamp : null), stamp],
+        b.captured_at ?? (b.photo_url ? stamp : null),
+        b.assigned_executive_id ?? (user.role === 'executive' ? user.id : null), stamp],
       r,
     );
     await r.query(
@@ -715,7 +716,12 @@ app.get('/api/customers/:cid', async (c) => {
   if (user.role === 'customer' && Number(user.customer_id) !== cid) {
     throw new HttpError(403, 'Sirf apna account dekh sakte hain');
   }
-  const cust = await one('SELECT * FROM customers WHERE id = $1', [cid]);
+  const cust = await one(
+    `SELECT c.*, u.name AS executive_name FROM customers c
+       LEFT JOIN users u ON u.id = c.assigned_executive_id
+      WHERE c.id = $1`,
+    [cid],
+  );
   if (!cust) throw new HttpError(404, 'Customer nahi mila');
   return c.json({
     ...cust,
@@ -734,7 +740,7 @@ app.patch('/api/customers/:cid', async (c) => {
   const cid = int(c.req.param('cid'));
   const allowed = ['name', 'shop_name', 'phone', 'area', 'route', 'address', 'credit_limit',
     'opening_balance', 'gstin', 'state', 'notes', 'active',
-    'photo_url', 'lat', 'lng', 'geo_address', 'captured_at'];
+    'photo_url', 'lat', 'lng', 'geo_address', 'captured_at', 'assigned_executive_id'];
   const b = await body(c);
   const sets: string[] = [];
   const params: unknown[] = [];
@@ -1146,6 +1152,16 @@ app.get('/api/dashboard', async (c) => {
   });
 });
 
+
+app.post('/api/me/photo', async (c) => {
+  const user = await authUser(c);
+  const b = await body(c);
+  const photo = String(b.photo_url ?? '').trim();
+  if (photo.length < 20) throw new HttpError(400, 'Photo data khali hai');
+  if (photo.length > 900000) throw new HttpError(400, 'Photo bahut badi hai (compress karein)');
+  await db.query('UPDATE users SET photo_url = $1 WHERE id = $2', [photo, user.id]);
+  return c.json({ ok: true, photo_url: photo });
+});
 
 // ---------------------------------------------------------------- field ops (duty, GPS, beats)
 

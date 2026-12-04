@@ -314,6 +314,9 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                   style: const TextStyle(fontSize: 12.5, color: Rgt.muted)),
               Text('Credit limit: ${money(c.creditLimit)}',
                   style: const TextStyle(fontSize: 12.5, color: Rgt.muted)),
+              if ('${c.raw['executive_name'] ?? ''}'.isNotEmpty)
+                Text('Executive: ${c.raw['executive_name']}',
+                    style: const TextStyle(fontSize: 12, color: Rgt.accent)),
               const SizedBox(height: 10),
               Row(
                 children: [
@@ -442,6 +445,17 @@ class _NewCustomerSheetState extends State<NewCustomerSheet> {
   String? _photo;
   double? _lat;
   double? _lng;
+  int? _execId;
+  late final Future<List<Map<String, dynamic>>> _execFuture =
+      AppSession.instance.isAdmin ? _loadExecs() : Future.value(<Map<String, dynamic>>[]);
+
+  Future<List<Map<String, dynamic>>> _loadExecs() async {
+    final raw = await AppSession.instance.api.users();
+    return asList(raw)
+        .map((e) => asMap(e))
+        .where((e) => '${e['role']}' == 'executive')
+        .toList();
+  }
   bool _busy = false;
   bool _saving = false;
 
@@ -504,6 +518,7 @@ class _NewCustomerSheetState extends State<NewCustomerSheet> {
         'credit_limit': double.tryParse(_credit.text) ?? 0,
         'opening_balance': double.tryParse(_opening.text) ?? 0,
         if (_photo != null) 'photo_url': _photo,
+        if (_execId != null) 'assigned_executive_id': _execId,
         if (_lat != null) 'lat': _lat,
         if (_lng != null) 'lng': _lng,
         if (_lat != null) 'geo_address': '${_area.text.trim()} ${_route.text.trim()}'.trim(),
@@ -589,6 +604,48 @@ class _NewCustomerSheetState extends State<NewCustomerSheet> {
                         decoration: const InputDecoration(labelText: 'Opening udhaar ₹'))),
               ],
             ),
+            if (AppSession.instance.isAdmin) ...[
+              const SizedBox(height: 12),
+              const Text('Executive assign karein',
+                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 6),
+              FutureBuilder<List<Map<String, dynamic>>>(
+                future: _execFuture,
+                builder: (context, snap) {
+                  final list = snap.data ?? const <Map<String, dynamic>>[];
+                  if (list.isEmpty) {
+                    return const Text('Koi executive nahi mila',
+                        style: TextStyle(fontSize: 11, color: Rgt.muted));
+                  }
+                  return Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      for (final e in list)
+                        ChoiceChip(
+                          label: Text('${e['name']}'),
+                          selected: _execId == (int.tryParse('${e['id']}') ?? 0),
+                          showCheckmark: false,
+                          selectedColor: Rgt.primary,
+                          backgroundColor: Colors.white,
+                          side: BorderSide(
+                              color: _execId == (int.tryParse('${e['id']}') ?? 0)
+                                  ? Rgt.primary
+                                  : Rgt.line),
+                          labelStyle: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: _execId == (int.tryParse('${e['id']}') ?? 0)
+                                  ? Colors.white
+                                  : const Color(0xFF48574E)),
+                          onSelected: (_) => setState(
+                              () => _execId = int.tryParse('${e['id']}')),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ],
             const SizedBox(height: 14),
             Row(
               children: [

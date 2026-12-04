@@ -107,6 +107,15 @@ class AppSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Profile photo upload karke user ko refresh karo.
+  Future<void> updatePhoto(String dataUrl) async {
+    await api.updateMyPhoto(dataUrl);
+    final fresh = await api.me();
+    user = Map<String, dynamic>.from(fresh);
+    await _persist();
+    notifyListeners();
+  }
+
   Future<void> _persist() => LocalStore.write({
         'baseUrl': baseUrl,
         'token': token,

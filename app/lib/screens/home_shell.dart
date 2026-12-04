@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/brand.dart';
 import '../core/logout.dart';
+import '../core/profile.dart';
 import '../core/session.dart';
 import '../core/theme.dart';
 import '../core/widgets.dart';
@@ -112,8 +113,18 @@ class _HomeShellState extends State<HomeShell> {
       bottomNavigationBar: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const BrandFooter(compact: true),
-          NavigationBar(
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: const Border(top: BorderSide(color: Rgt.line)),
+              boxShadow: [
+                BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.06),
+                    blurRadius: 14,
+                    offset: const Offset(0, -3)),
+              ],
+            ),
+            child: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: (i) => setState(() => _index = i),
         backgroundColor: Colors.white,
@@ -129,7 +140,9 @@ class _HomeShellState extends State<HomeShell> {
               label: d.label,
             ),
         ],
+            ),
           ),
+          const BrandFooter(compact: true),
         ],
       ),
     );
@@ -186,16 +199,7 @@ class _MoreScreen extends StatelessWidget {
           AppCard(
             child: Row(
               children: [
-                CircleAvatar(
-                  backgroundColor: Rgt.primarySoft,
-                  child: Text(
-                    session.displayName.isEmpty
-                        ? 'R'
-                        : session.displayName.substring(0, 1).toUpperCase(),
-                    style: const TextStyle(
-                        color: Rgt.primary, fontWeight: FontWeight.w800),
-                  ),
-                ),
+                const ProfilePhotoButton(size: 46),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
