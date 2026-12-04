@@ -23,3 +23,5 @@ flutter:
     - assets/logo_white.png
     - assets/logo_mark.png
     - assets/logo_mark_white.png
+    - assets/products/
+    - assets/logo.png
