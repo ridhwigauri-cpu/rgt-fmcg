@@ -292,32 +292,6 @@ class _ProductEditSheetState extends State<ProductEditSheet> {
     }
   }
 
-  Future<void> _delete() async {
-    final p = widget.product;
-    if (p == null) return;
-    final ok = await confirmDialog(
-      context,
-      'Product delete',
-      AppSession.instance.isAdmin
-          ? 'Product archive me chala jayega (history save rahegi).'
-          : 'Delete request admin ke paas approval ke liye jayegi.',
-    );
-    if (!ok) return;
-    setState(() => _saving = true);
-    try {
-      final res = await AppSession.instance.api.deleteProduct(p.id);
-      if (!mounted) return;
-      Navigator.pop(context);
-      showSnack(context, res['pending'] == true
-          ? 'Delete request admin ke paas bhej di'
-          : 'Product archive me chala gaya');
-    } catch (e) {
-      if (mounted) showSnack(context, '$e', error: true);
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
   Future<void> _save() async {
     setState(() => _saving = true);
     final body = <String, dynamic>{
