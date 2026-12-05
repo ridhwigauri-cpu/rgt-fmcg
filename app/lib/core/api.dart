@@ -298,6 +298,23 @@ class Api {
   Future<void> rejectDeletionRequest(int id, {String note = ''}) =>
       post('/deletion-requests/$id/reject', {'note': note});
 
+  Future<Map<String, dynamic>> deleteProduct(int id) async =>
+      Map<String, dynamic>.from(await delete('/products/$id'));
+
+  Future<List<dynamic>> productRequests({String status = ''}) async =>
+      (await get('/product-requests', query: {'status': status})) as List<dynamic>;
+
+  Future<void> approveProductRequest(int id, {String note = ''}) =>
+      post('/product-requests/$id/approve', {'note': note});
+
+  Future<void> rejectProductRequest(int id, {String note = ''}) =>
+      post('/product-requests/$id/reject', {'note': note});
+
+  Future<List<dynamic>> archiveProducts() async =>
+      (await get('/archive/products')) as List<dynamic>;
+
+  Future<void> restoreProduct(int id) => post('/products/$id/restore', {});
+
   Future<void> deleteCustomer(int id) => delete('/customers/$id');
   Future<void> deleteUser(int id) => delete('/users/$id');
   Future<void> restoreCustomer(int id) => post('/customers/$id/restore', {});

@@ -16,12 +16,14 @@ class DeletionScreen extends StatefulWidget {
 class _DeletionScreenState extends State<DeletionScreen>
     with SingleTickerProviderStateMixin {
   final _session = AppSession.instance;
-  late final TabController _tabs = TabController(length: 3, vsync: this);
+  late final TabController _tabs = TabController(length: 4, vsync: this);
 
   List<Map<String, dynamic>> _requests = [];
   List<Map<String, dynamic>> _archivedCustomers = [];
   List<Map<String, dynamic>> _archivedUsers = [];
   List<Map<String, dynamic>> _executives = [];
+  List<Map<String, dynamic>> _productRequests = [];
+  List<Map<String, dynamic>> _archivedProducts = [];
   bool _loading = true;
   String? _error;
 
@@ -41,10 +43,14 @@ class _DeletionScreenState extends State<DeletionScreen>
       final ac = await _session.api.archiveCustomers();
       final au = await _session.api.archiveUsers();
       final users = await _session.api.users();
+      final pr = await _session.api.productRequests();
+      final ap = await _session.api.archiveProducts();
       setState(() {
         _requests = asList(reqs);
         _archivedCustomers = asList(ac);
         _archivedUsers = asList(au).where((u) => '${u['role']}' == 'executive').toList();
+        _productRequests = asList(pr);
+        _archivedProducts = asList(ap);
         _executives = asList(users)
             .where((u) => '${u['role']}' == 'executive' && u['active'] == 1)
             .toList();
@@ -169,6 +175,7 @@ class _DeletionScreenState extends State<DeletionScreen>
             Tab(text: 'Requests'),
             Tab(text: 'Customers'),
             Tab(text: 'Executives'),
+            Tab(text: 'Products'),
           ],
         ),
       ),
@@ -182,6 +189,7 @@ class _DeletionScreenState extends State<DeletionScreen>
                     _requestsTab(),
                     _customersTab(),
                     _executivesTab(),
+                    _productsTab(),
                   ],
                 ),
     );
@@ -287,6 +295,104 @@ class _DeletionScreenState extends State<DeletionScreen>
                   ),
                   TextButton(
                     onPressed: () => _restoreCustomer(c),
+                    child: const Text('Restore'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _productsTab() {
+    return ListView(
+      padding: const EdgeInsets.all(12),
+      children: [
+        const SectionTitle('Product requests (executive ki taraf se)'),
+        if (_productRequests.where((r) => r['status'] == 'pending').isEmpty)
+          const AppCard(
+              child: Text('Koi pending product request nahi',
+                  style: TextStyle(color: Rgt.muted))),
+        for (final r in _productRequests.where((r) => r['status'] == 'pending'))
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('${r['action'] == 'add' ? 'Naya product' : 'Delete'}: ${r['product_name'] ?? ''}',
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                  Text('By ${r['requested_by_name'] ?? '-'} · ${prettyDateTime('${r['created_at']}')}',
+                      style: const TextStyle(fontSize: 10.5, color: Rgt.muted)),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () async {
+                            try {
+                              await _session.api.rejectProductRequest(int.parse('${r['id']}'));
+                              await _load();
+                              if (mounted) showSnack(context, 'Request reject ho gayi');
+                            } catch (e) {
+                              if (mounted) showSnack(context, '$e', error: true);
+                            }
+                          },
+                          child: const Text('Reject'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: () async {
+                            try {
+                              await _session.api.approveProductRequest(int.parse('${r['id']}'));
+                              await _load();
+                              if (mounted) showSnack(context, 'Approve ho gaya');
+                            } catch (e) {
+                              if (mounted) showSnack(context, '$e', error: true);
+                            }
+                          },
+                          child: const Text('Approve'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        const SectionTitle('Deleted products (archive)'),
+        if (_archivedProducts.isEmpty)
+          const AppCard(
+              child: Text('Koi deleted product nahi', style: TextStyle(color: Rgt.muted))),
+        for (final p in _archivedProducts)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: AppCard(
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('${p['name']}', style: const TextStyle(fontSize: 13)),
+                        Text('${p['sku']} · ${p['category'] ?? ''}',
+                            style: const TextStyle(fontSize: 10.5, color: Rgt.muted)),
+                      ],
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () async {
+                      try {
+                        await _session.api.restoreProduct(int.parse('${p['id']}'));
+                        await _load();
+                        if (mounted) showSnack(context, 'Product wapas chalu');
+                      } catch (e) {
+                        if (mounted) showSnack(context, '$e', error: true);
+                      }
+                    },
                     child: const Text('Restore'),
                   ),
                 ],

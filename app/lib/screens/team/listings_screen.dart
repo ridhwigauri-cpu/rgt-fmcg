@@ -94,7 +94,7 @@ class _ListingsScreenState extends State<ListingsScreen> {
       appBar: AppBar(
         title: const BrandTitle('Listings', subtitle: 'RATE · STOCK · PHOTO'),
         actions: [
-          if (_session.isAdmin)
+          if (_session.isAdmin || _session.isExecutive)
             IconButton(
               onPressed: () async {
                 await showModalBottomSheet<void>(
@@ -292,6 +292,32 @@ class _ProductEditSheetState extends State<ProductEditSheet> {
     }
   }
 
+  Future<void> _delete() async {
+    final p = widget.product;
+    if (p == null) return;
+    final ok = await confirmDialog(
+      context,
+      'Product delete',
+      AppSession.instance.isAdmin
+          ? 'Product archive me chala jayega (history save rahegi).'
+          : 'Delete request admin ke paas approval ke liye jayegi.',
+    );
+    if (!ok) return;
+    setState(() => _saving = true);
+    try {
+      final res = await AppSession.instance.api.deleteProduct(p.id);
+      if (!mounted) return;
+      Navigator.pop(context);
+      showSnack(context, res['pending'] == true
+          ? 'Delete request admin ke paas bhej di'
+          : 'Product archive me chala gaya');
+    } catch (e) {
+      if (mounted) showSnack(context, '$e', error: true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   Future<void> _save() async {
     setState(() => _saving = true);
     final body = <String, dynamic>{
@@ -303,7 +329,7 @@ class _ProductEditSheetState extends State<ProductEditSheet> {
       'active': _active ? 1 : 0,
       if (_imageUrl != null) 'image_url': _imageUrl,
     };
-    if (_session.isAdmin) {
+    if (_session.isAdmin || _isNew) {
       body.addAll({
         'name': _name.text.trim(),
         'category': _category.text.trim(),
@@ -314,7 +340,7 @@ class _ProductEditSheetState extends State<ProductEditSheet> {
     }
     try {
       if (_isNew) {
-        await _session.api.createProduct({
+        final res = await _session.api.createProduct({
           ...body,
           'sku': _sku.text.trim(),
           'name': _name.text.trim(),
@@ -322,10 +348,41 @@ class _ProductEditSheetState extends State<ProductEditSheet> {
           'unit': _unit.text.trim(),
           'brand': 'RGT',
         });
+        if (res['pending'] == true && mounted) {
+          Navigator.pop(context);
+          showSnack(context, 'Naya product admin approval ke liye bhej diya');
+          return;
+        }
       } else {
         await _session.api.updateProduct(widget.product!.id, body);
       }
       if (mounted) Navigator.pop(context);
+    } catch (e) {
+      if (mounted) showSnack(context, '$e', error: true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _deleteProduct() async {
+    final prod = widget.product;
+    if (prod == null) return;
+    final ok = await confirmDialog(
+      context,
+      'Product delete',
+      AppSession.instance.isAdmin
+          ? 'Product archive me chala jayega (history save rahegi).'
+          : 'Delete request admin ke paas approval ke liye jayegi.',
+    );
+    if (!ok) return;
+    setState(() => _saving = true);
+    try {
+      final res = await AppSession.instance.api.deleteProduct(prod.id);
+      if (!mounted) return;
+      Navigator.pop(context);
+      showSnack(context, res['pending'] == true
+          ? 'Delete request admin ke paas bhej di'
+          : 'Product archive me chala gaya');
     } catch (e) {
       if (mounted) showSnack(context, '$e', error: true);
     } finally {
@@ -502,6 +559,18 @@ class _ProductEditSheetState extends State<ProductEditSheet> {
               onChanged: (v) => setState(() => _active = v),
             ),
             const SizedBox(height: 6),
+            if (!_isNew && (AppSession.instance.isAdmin || AppSession.instance.isExecutive))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: OutlinedButton.icon(
+                  onPressed: _saving ? null : _deleteProduct,
+                  style: OutlinedButton.styleFrom(foregroundColor: Rgt.red),
+                  icon: const Icon(Icons.delete_outline, size: 18),
+                  label: Text(AppSession.instance.isAdmin
+                      ? 'Product delete karein'
+                      : 'Delete request bhejein'),
+                ),
+              ),
             FilledButton(
               onPressed: _saving ? null : _save,
               child: _saving

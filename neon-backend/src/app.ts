@@ -198,10 +198,19 @@ app.get('/api/categories', async (c) => {
 
 app.post('/api/products', async (c) => {
   const user = await authUser(c);
-  need(user, 'admin');
+  need(user, 'admin', 'executive');
   const b = await body(c);
   for (const f of ['sku', 'name', 'category', 'unit']) {
     if (!String(b[f] ?? '').trim()) throw new HttpError(400, `${f} zaroori hai`);
+  }
+  // Executive naya product add kare to admin ki approval chahiye
+  if (user.role === 'executive') {
+    const req = await one(
+      `INSERT INTO product_requests (action, product_name, payload, requested_by, requested_by_name, reason, status, created_at)
+       VALUES ('add',$1,$2,$3,$4,$5,'pending',$6) RETURNING *`,
+      [String(b.name).trim(), JSON.stringify(b), user.id, user.name, String(b.reason ?? ''), ts()],
+    );
+    return c.json({ pending: true, request: req });
   }
   const sku = String(b.sku).trim().toUpperCase();
   if (await one('SELECT 1 AS x FROM products WHERE sku = $1', [sku])) {
@@ -659,7 +668,7 @@ app.get('/api/customers', async (c) => {
   need(user, 'admin', 'executive');
   const search = (c.req.query('q') ?? '').trim();
   const params: unknown[] = [];
-  let sql = 'SELECT * FROM customers WHERE 1=1';
+  let sql = 'SELECT * FROM customers WHERE active = 1';
   if (search) {
     params.push(`%${search.toLowerCase()}%`, `%${search}%`);
     sql += ` AND (lower(name) LIKE $1 OR lower(shop_name) LIKE $1 OR phone LIKE $2 OR lower(area) LIKE $1)`;
@@ -1282,6 +1291,122 @@ app.get('/api/reports/beat-visits', async (c) => {
 });
 
 
+// ---------------------------------------------------------------- product approvals (exec -> admin)
+
+app.delete('/api/products/:pid', async (c) => {
+  const user = await authUser(c);
+  need(user, 'admin', 'executive');
+  const pid = int(c.req.param('pid'));
+  const prod = await one('SELECT * FROM products WHERE id = $1', [pid]);
+  if (!prod) throw new HttpError(404, 'Product nahi mila');
+  if (user.role === 'executive') {
+    const pending = await one(
+      "SELECT 1 AS x FROM product_requests WHERE action='delete' AND product_id=$1 AND status='pending'",
+      [pid],
+    );
+    if (pending) throw new HttpError(400, 'Is product ka delete request pehle se pending hai');
+    const req = await one(
+      `INSERT INTO product_requests (action, product_id, product_name, requested_by, requested_by_name, reason, status, created_at)
+       VALUES ('delete',$1,$2,$3,$4,$5,'pending',$6) RETURNING *`,
+      [pid, prod.name, user.id, user.name, String((await body(c)).reason ?? ''), ts()],
+    );
+    return c.json({ pending: true, request: req });
+  }
+  await db.query('UPDATE products SET active = 0, deleted_at = $1, deleted_by = $2 WHERE id = $3',
+    [ts(), user.name, pid]);
+  return c.json({ ok: true });
+});
+
+app.get('/api/product-requests', async (c) => {
+  const user = await authUser(c);
+  need(user, 'admin', 'executive');
+  const status = c.req.query('status') ?? '';
+  const params: unknown[] = [];
+  let sql = 'SELECT * FROM product_requests';
+  const where: string[] = [];
+  if (status) {
+    params.push(status);
+    where.push(`status = $${params.length}`);
+  }
+  if (user.role === 'executive') {
+    params.push(user.id);
+    where.push(`requested_by = $${params.length}`);
+  }
+  if (where.length) sql += ` WHERE ${where.join(' AND ')}`;
+  sql += ' ORDER BY id DESC LIMIT 200';
+  return c.json(await q(sql, params));
+});
+
+app.post('/api/product-requests/:id/approve', async (c) => {
+  const user = await authUser(c);
+  need(user, 'admin');
+  const id = int(c.req.param('id'));
+  const req = await one('SELECT * FROM product_requests WHERE id = $1', [id]);
+  if (!req) throw new HttpError(404, 'Request nahi mili');
+  if (req.status !== 'pending') throw new HttpError(400, 'Ye request pehle hi decide ho chuki hai');
+  const stamp = ts();
+  if (req.action === 'add') {
+    const b = JSON.parse(String(req.payload ?? '{}'));
+    const sku = String(b.sku ?? '').trim().toUpperCase();
+    if (await one('SELECT 1 AS x FROM products WHERE sku = $1', [sku])) {
+      throw new HttpError(400, 'Ye SKU pehle se hai — request reject karein');
+    }
+    const created = await one(
+      `INSERT INTO products (sku,name,category,brand,unit,mrp,price,purchase_rate,stock_qty,low_stock,hsn,gst_rate,active,created_at,updated_at,image_url)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,1,$13,$13,$14) RETURNING *`,
+      [sku, String(b.name ?? '').trim(), String(b.category ?? '').trim(), b.brand ?? 'RGT', String(b.unit ?? ''),
+        num(b.mrp), num(b.price), num(b.purchase_rate), num(b.stock_qty), num(b.low_stock) || 10,
+        b.hsn ?? '', b.gst_rate === undefined ? 5 : num(b.gst_rate), stamp, b.image_url ?? null],
+    );
+    if (num(b.stock_qty) > 0) {
+      await db.query(
+        `INSERT INTO stock_movements (product_id,qty_change,reason,ref_type,ref_id,note,created_by,created_at)
+         VALUES ($1,$2,'purchase','product',$1,'Opening stock',$3,$4)`,
+        [created!.id, num(b.stock_qty), user.name, stamp],
+      );
+    }
+  } else {
+    await db.query('UPDATE products SET active = 0, deleted_at = $1, deleted_by = $2 WHERE id = $3',
+      [stamp, user.name, req.product_id]);
+  }
+  await db.query(
+    "UPDATE product_requests SET status='approved', decided_by=$1, decided_at=$2, decision_note=$3 WHERE id=$4",
+    [user.name, stamp, String((await body(c)).note ?? ''), id],
+  );
+  return c.json({ ok: true });
+});
+
+app.post('/api/product-requests/:id/reject', async (c) => {
+  const user = await authUser(c);
+  need(user, 'admin');
+  const id = int(c.req.param('id'));
+  const req = await one('SELECT * FROM product_requests WHERE id = $1', [id]);
+  if (!req) throw new HttpError(404, 'Request nahi mili');
+  if (req.status !== 'pending') throw new HttpError(400, 'Ye request pehle hi decide ho chuki hai');
+  await db.query(
+    "UPDATE product_requests SET status='rejected', decided_by=$1, decided_at=$2, decision_note=$3 WHERE id=$4",
+    [user.name, ts(), String((await body(c)).note ?? ''), id],
+  );
+  return c.json({ ok: true });
+});
+
+app.get('/api/archive/products', async (c) => {
+  const user = await authUser(c);
+  need(user, 'admin');
+  return c.json(await q(
+    `SELECT id, sku, name, category, unit, price, stock_qty, image_url, deleted_at, deleted_by
+       FROM products WHERE active = 0 ORDER BY deleted_at DESC NULLS LAST, id DESC`,
+  ));
+});
+
+app.post('/api/products/:pid/restore', async (c) => {
+  const user = await authUser(c);
+  need(user, 'admin');
+  await db.query('UPDATE products SET active = 1, deleted_at = NULL, deleted_by = NULL WHERE id = $1',
+    [int(c.req.param('pid'))]);
+  return c.json({ ok: true });
+});
+
 // ---------------------------------------------------------------- delete / archive / restore
 
 async function softDeleteCustomer(cid: number, byUser: string) {
@@ -1474,7 +1599,7 @@ app.get('/api/users', async (c) => {
   const user = await authUser(c);
   need(user, 'admin');
   return c.json(await q(
-    'SELECT id,role,name,username,phone,customer_id,active,created_at FROM users ORDER BY role,name',
+    'SELECT id,role,name,username,phone,customer_id,active,created_at FROM users WHERE active = 1 ORDER BY role,name',
   ));
 });
 
