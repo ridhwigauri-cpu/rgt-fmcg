@@ -1281,6 +1281,177 @@ app.get('/api/reports/beat-visits', async (c) => {
   return c.json(await beatVisitsToday());
 });
 
+
+// ---------------------------------------------------------------- delete / archive / restore
+
+async function softDeleteCustomer(cid: number, byUser: string) {
+  const stamp = ts();
+  await db.query(
+    'UPDATE customers SET active = 0, deleted_at = $1, deleted_by = $2 WHERE id = $3',
+    [stamp, byUser, cid],
+  );
+  await db.query(
+    "UPDATE users SET active = 0, deleted_at = $1, deleted_by = $2 WHERE customer_id = $3",
+    [stamp, byUser, cid],
+  );
+}
+
+async function softDeleteUser(uid: number, byUser: string) {
+  await db.query(
+    'UPDATE users SET active = 0, deleted_at = $1, deleted_by = $2 WHERE id = $3',
+    [ts(), byUser, uid],
+  );
+}
+
+app.post('/api/deletion-requests', async (c) => {
+  const user = await authUser(c);
+  need(user, 'admin', 'executive');
+  const b = await body(c);
+  const type = String(b.entity_type ?? 'customer');
+  const id = int(b.entity_id);
+  if (!id) throw new HttpError(400, 'entity_id zaroori hai');
+  if (type === 'executive' && user.role !== 'admin') {
+    throw new HttpError(403, 'Executive ko hatane ka adhikaar sirf admin ke paas hai');
+  }
+  const table = type === 'executive' ? 'users' : 'customers';
+  const row = await one(`SELECT * FROM ${table} WHERE id = $1`, [id]);
+  if (!row) throw new HttpError(404, 'Record nahi mila');
+  const name = type === 'executive' ? row.name : (row.shop_name || row.name);
+  const existing = await one(
+    "SELECT * FROM deletion_requests WHERE entity_type = $1 AND entity_id = $2 AND status = 'pending'",
+    [type, id],
+  );
+  if (existing) throw new HttpError(400, 'Iske liye pehle se ek request pending hai');
+  const created = await one(
+    `INSERT INTO deletion_requests (entity_type, entity_id, entity_name, requested_by, requested_by_name,
+                                    reason, status, created_at)
+     VALUES ($1,$2,$3,$4,$5,$6,'pending',$7) RETURNING *`,
+    [type, id, name, user.id, user.name, String(b.reason ?? ''), ts()],
+  );
+  return c.json(created);
+});
+
+app.get('/api/deletion-requests', async (c) => {
+  const user = await authUser(c);
+  need(user, 'admin', 'executive');
+  const status = c.req.query('status') ?? '';
+  const params: unknown[] = [];
+  let sql = 'SELECT * FROM deletion_requests';
+  const where: string[] = [];
+  if (status) {
+    params.push(status);
+    where.push(`status = $${params.length}`);
+  }
+  if (user.role === 'executive') {
+    params.push(user.id);
+    where.push(`requested_by = $${params.length}`);
+  }
+  if (where.length) sql += ` WHERE ${where.join(' AND ')}`;
+  sql += ' ORDER BY id DESC LIMIT 200';
+  return c.json(await q(sql, params));
+});
+
+app.post('/api/deletion-requests/:id/approve', async (c) => {
+  const user = await authUser(c);
+  need(user, 'admin');
+  const id = int(c.req.param('id'));
+  const req = await one('SELECT * FROM deletion_requests WHERE id = $1', [id]);
+  if (!req) throw new HttpError(404, 'Request nahi mili');
+  if (req.status !== 'pending') throw new HttpError(400, 'Ye request pehle hi decide ho chuki hai');
+  if (req.entity_type === 'executive') {
+    await softDeleteUser(Number(req.entity_id), user.name);
+  } else {
+    await softDeleteCustomer(Number(req.entity_id), user.name);
+  }
+  await db.query(
+    "UPDATE deletion_requests SET status='approved', decided_by=$1, decided_at=$2, decision_note=$3 WHERE id=$4",
+    [user.name, ts(), String((await body(c)).note ?? ''), id],
+  );
+  return c.json({ ok: true });
+});
+
+app.post('/api/deletion-requests/:id/reject', async (c) => {
+  const user = await authUser(c);
+  need(user, 'admin');
+  const id = int(c.req.param('id'));
+  const req = await one('SELECT * FROM deletion_requests WHERE id = $1', [id]);
+  if (!req) throw new HttpError(404, 'Request nahi mili');
+  if (req.status !== 'pending') throw new HttpError(400, 'Ye request pehle hi decide ho chuki hai');
+  const b = await body(c);
+  await db.query(
+    "UPDATE deletion_requests SET status='rejected', decided_by=$1, decided_at=$2, decision_note=$3 WHERE id=$4",
+    [user.name, ts(), String(b.note ?? ''), id],
+  );
+  return c.json({ ok: true });
+});
+
+// admin direct delete (bina request)
+app.delete('/api/customers/:cid', async (c) => {
+  const user = await authUser(c);
+  need(user, 'admin');
+  const cid = int(c.req.param('cid'));
+  await softDeleteCustomer(cid, user.name);
+  return c.json({ ok: true });
+});
+
+app.delete('/api/users/:uid', async (c) => {
+  const user = await authUser(c);
+  need(user, 'admin');
+  const uid = int(c.req.param('uid'));
+  if (uid === Number(user.id)) throw new HttpError(400, 'Apna hi account delete nahi kar sakte');
+  await softDeleteUser(uid, user.name);
+  return c.json({ ok: true });
+});
+
+app.post('/api/customers/:cid/restore', async (c) => {
+  const user = await authUser(c);
+  need(user, 'admin');
+  const cid = int(c.req.param('cid'));
+  await db.query('UPDATE customers SET active = 1, deleted_at = NULL, deleted_by = NULL WHERE id = $1', [cid]);
+  await db.query('UPDATE users SET active = 1, deleted_at = NULL, deleted_by = NULL WHERE customer_id = $1', [cid]);
+  return c.json({ ok: true });
+});
+
+app.post('/api/users/:uid/restore', async (c) => {
+  const user = await authUser(c);
+  need(user, 'admin');
+  const uid = int(c.req.param('uid'));
+  const b = await body(c);
+  const password = String(b.password ?? '').trim();
+  if (password.length < 6) throw new HttpError(400, 'Naya password kam se kam 6 character ka ho');
+  await db.query(
+    'UPDATE users SET active = 1, deleted_at = NULL, deleted_by = NULL, password_hash = $1 WHERE id = $2',
+    [hashPassword(password), uid],
+  );
+  return c.json({ ok: true });
+});
+
+app.get('/api/archive/customers', async (c) => {
+  const user = await authUser(c);
+  need(user, 'admin');
+  return c.json(
+    await q(
+      `SELECT c.*,
+              (SELECT count(*) FROM orders o WHERE o.customer_id = c.id) AS order_count,
+              (SELECT coalesce(sum(l.amount),0) FROM ledger l
+                WHERE l.customer_id = c.id AND l.direction='debit' AND l.status='approved') AS total_sale
+         FROM customers c WHERE c.active = 0 ORDER BY c.deleted_at DESC NULLS LAST, c.id DESC`,
+    ),
+  );
+});
+
+app.get('/api/archive/users', async (c) => {
+  const user = await authUser(c);
+  need(user, 'admin');
+  return c.json(
+    await q(
+      `SELECT id, role, name, username, phone, active, deleted_at, deleted_by, created_at
+         FROM users WHERE active = 0 AND role IN ('executive','customer')
+        ORDER BY deleted_at DESC NULLS LAST, id DESC`,
+    ),
+  );
+});
+
 // ---------------------------------------------------------------- settings / users / notifications
 
 app.get('/api/settings', async (c) => {

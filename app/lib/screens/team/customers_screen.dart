@@ -268,12 +268,77 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
     }
   }
 
+  Future<void> _deleteCustomer() async {
+    final ok = await confirmDialog(context, 'Customer delete karein',
+        'Account band ho jayega, par history (orders, khata) admin panel me save rahegi.');
+    if (!ok) return;
+    try {
+      await _session.api.deleteCustomer(widget.customerId);
+      if (mounted) {
+        showSnack(context, 'Customer delete ho gaya (history save hai)');
+        Navigator.of(context).pop();
+      }
+    } catch (e) {
+      if (mounted) showSnack(context, '$e', error: true);
+    }
+  }
+
+  Future<void> _requestDelete() async {
+    final reason = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete request'),
+        content: TextField(
+          controller: reason,
+          maxLines: 3,
+          decoration: const InputDecoration(
+              labelText: 'Reason', hintText: 'Kyun delete karna hai?'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Bhejein')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await _session.api.raiseDeletionRequest(
+        entityType: 'customer',
+        entityId: widget.customerId,
+        reason: reason.text.trim(),
+      );
+      if (mounted) showSnack(context, 'Request admin ke paas chali gayi');
+    } catch (e) {
+      if (mounted) showSnack(context, '$e', error: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: Text(_data == null ? 'Customer' : Customer(_data!).displayName),
-        actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh))],
+        actions: [
+          IconButton(onPressed: _load, icon: const Icon(Icons.refresh)),
+          if (_session.isAdmin || _session.isExecutive)
+            PopupMenuButton<String>(
+              onSelected: (v) => v == 'delete' ? _deleteCustomer() : _requestDelete(),
+              itemBuilder: (_) => [
+                if (_session.isAdmin)
+                  const PopupMenuItem(
+                    value: 'delete',
+                    child: Text('Customer delete karein',
+                        style: TextStyle(color: Rgt.red, fontSize: 13)),
+                  ),
+                if (_session.isExecutive)
+                  const PopupMenuItem(
+                    value: 'request',
+                    child: Text('Delete request bhejein', style: TextStyle(fontSize: 13)),
+                  ),
+              ],
+            ),
+        ],
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())

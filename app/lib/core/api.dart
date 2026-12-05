@@ -279,6 +279,34 @@ class Api {
   // ---------------- users / settings ----------------
   Future<List<dynamic>> users() async => (await get('/users')) as List<dynamic>;
 
+  // ---------------- delete / archive / restore ----------------
+
+  Future<List<dynamic>> deletionRequests({String status = ''}) async =>
+      (await get('/deletion-requests', query: {'status': status})) as List<dynamic>;
+
+  Future<Map<String, dynamic>> raiseDeletionRequest({
+    required String entityType,
+    required int entityId,
+    String reason = '',
+  }) async =>
+      Map<String, dynamic>.from(await post('/deletion-requests',
+          {'entity_type': entityType, 'entity_id': entityId, 'reason': reason}));
+
+  Future<void> approveDeletionRequest(int id, {String note = ''}) =>
+      post('/deletion-requests/$id/approve', {'note': note});
+
+  Future<void> rejectDeletionRequest(int id, {String note = ''}) =>
+      post('/deletion-requests/$id/reject', {'note': note});
+
+  Future<void> deleteCustomer(int id) => delete('/customers/$id');
+  Future<void> deleteUser(int id) => delete('/users/$id');
+  Future<void> restoreCustomer(int id) => post('/customers/$id/restore', {});
+  Future<void> restoreUser(int id, String password) =>
+      post('/users/$id/restore', {'password': password});
+  Future<List<dynamic>> archiveCustomers() async =>
+      (await get('/archive/customers')) as List<dynamic>;
+  Future<List<dynamic>> archiveUsers() async => (await get('/archive/users')) as List<dynamic>;
+
   /// Apni profile photo (customer / executive / admin - sabhi).
   Future<void> updateMyPhoto(String dataUrl) =>
       post('/me/photo', {'photo_url': dataUrl});

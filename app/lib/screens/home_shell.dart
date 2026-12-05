@@ -14,6 +14,7 @@ import 'customer/offers_screen.dart';
 import 'customer/shop_screen.dart';
 import 'team/admin_screens.dart';
 import 'team/customers_screen.dart';
+import 'team/deletion_screen.dart';
 import 'team/dashboard_screen.dart';
 import 'team/listings_screen.dart';
 import 'team/loading_sheet_screen.dart';
@@ -174,6 +175,7 @@ class _MoreScreen extends StatelessWidget {
         ['Stock', Icons.warehouse_outlined, const _StockReportWrapper()],
         ['Targets', Icons.flag_outlined, const TargetsScreen()],
         ['Team & Logins', Icons.group_outlined, const UsersScreen()],
+        ['Delete & Archive', Icons.delete_outline, const DeletionScreen()],
         ['Settings', Icons.settings_outlined, const SettingsScreen()],
         ['About Us', Icons.info_outline, const AboutScreen()],
       ]);
